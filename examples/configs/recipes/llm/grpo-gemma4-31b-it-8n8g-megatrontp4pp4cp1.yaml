@@ -1,0 +1,109 @@
+# GRPO recipe for google/gemma-4-31B-it on the Megatron backend.
+#
+# Architecture (from text_config of the live HF config):
+#   60 dense layers, hidden=5376, intermediate=21504, vocab=262144,
+#   num_attention_heads=32, num_key_value_heads=16 (sliding) / 4 (global),
+#   head_dim=256 (sliding) / 512 (global), interleaved (5 sliding, 1 global) pattern,
+#   sliding_window=1024, RMSNorm eps=1e-6, tied embeddings, K=V on global layers,
+#   final_logit_softcapping=30. PLE is disabled (hidden_size_per_layer_input=0)
+#   and shared-KV-cache is disabled (num_kv_shared_layers=0) for this size.
+#
+# Parallelism rationale:
+#   TP=4 divides both num_query_groups=16 (sliding) and num_global_key_value_heads=4
+#   (global) — TP=8 would not divide 4 KV heads. PP=4 gives 15 layers per stage
+#   over 60. CP=1 keeps the recipe simple for the first green run; bump to CP=2
+#   once stable to amortize 16k seqlen.
+#
+# vLLM rollout TP=8 keeps the entire 31B model on a single inference replica.
+
+defaults: ../../grpo_math_70B_megatron.yaml
+
+grpo:
+  num_prompts_per_step: 64
+  num_generations_per_prompt: 16
+  max_num_steps: 20
+
+checkpointing:
+  enabled: false
+  checkpoint_dir: results/grpo-gemma4-31b-it-8n8g-megatrontp4pp4cp1
+  model_save_format: null
+
+policy:
+  model_name: google/gemma-4-31B-it
+  tokenizer:
+    name: ${policy.model_name}
+  train_global_batch_size: 256
+  train_micro_batch_size: 1
+  logprob_batch_size: 4
+  max_total_sequence_length: 16384
+  precision: bfloat16
+
+  dtensor_cfg:
+    enabled: false
+
+  sequence_packing:
+    enabled: false
+
+  make_sequence_length_divisible_by: ${policy.megatron_cfg.tensor_model_parallel_size}
+
+  optimizer: null
+  scheduler: null
+
+  megatron_cfg:
+    enabled: true
+    empty_unused_memory_level: 1
+    converter_type: Gemma4ForCausalLM
+    tensor_model_parallel_size: 4
+    pipeline_model_parallel_size: 4
+    context_parallel_size: 1
+    sequence_parallel: true
+    pipeline_dtype: ${policy.precision}
+
+    optimizer:
+      optimizer: adam
+      lr: 3.0e-7
+      min_lr: 3.0e-8
+      weight_decay: 0.01
+      bf16: true
+      fp16: false
+      params_dtype: float32
+
+    scheduler:
+      start_weight_decay: ${policy.megatron_cfg.optimizer.weight_decay}
+      end_weight_decay: ${policy.megatron_cfg.optimizer.weight_decay}
+      weight_decay_incr_style: constant
+      lr_decay_style: constant
+      lr_decay_iters: 1000
+      lr_warmup_iters: 50
+      lr_warmup_init: 3.0e-8
+
+    env_vars:
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:False
+
+  generation:
+    backend: vllm
+    max_new_tokens: ${policy.max_total_sequence_length}
+    temperature: 1.0
+    top_p: 1.0
+    top_k: null
+    stop_token_ids: null
+    stop_strings: null
+    vllm_cfg:
+      tensor_parallel_size: 8
+      gpu_memory_utilization: 0.6
+      max_model_len: ${policy.max_total_sequence_length}
+
+data:
+  max_input_seq_length: ${policy.max_total_sequence_length}
+
+logger:
+  log_dir: logs/grpo-gemma4-31b-it-8n8g-megatrontp4pp4cp1
+  wandb_enabled: true
+  tensorboard_enabled: true
+  wandb:
+    project: nemo-rl
+    name: grpo-gemma4-31b-it-8n8g-megatrontp4pp4cp1
+
+cluster:
+  gpus_per_node: 8
+  num_nodes: 8

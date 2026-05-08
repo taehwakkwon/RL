@@ -300,6 +300,8 @@ def training_setup(request):
         converter_type = "LlamaForCausalLM"
         if "qwen" in model_name.lower():
             converter_type = "Qwen2ForCausalLM"
+        elif "gemma-4" in model_name.lower():
+            converter_type = "Gemma4ForCausalLM"
         elif "gemma" in model_name.lower():
             converter_type = "GemmaForCausalLM"
 
@@ -672,6 +674,8 @@ def logprob_setup(request):
         converter_type = "LlamaForCausalLM"
         if "qwen" in model_name.lower():
             converter_type = "Qwen2ForCausalLM"
+        elif "gemma-4" in model_name.lower():
+            converter_type = "Gemma4ForCausalLM"
         elif "gemma" in model_name.lower():
             converter_type = "GemmaForCausalLM"
 
@@ -1526,6 +1530,8 @@ def topk_setup(request):
         converter_type = "LlamaForCausalLM"
         if "qwen" in model_name.lower():
             converter_type = "Qwen2ForCausalLM"
+        elif "gemma-4" in model_name.lower():
+            converter_type = "Gemma4ForCausalLM"
         elif "gemma" in model_name.lower():
             converter_type = "GemmaForCausalLM"
 
