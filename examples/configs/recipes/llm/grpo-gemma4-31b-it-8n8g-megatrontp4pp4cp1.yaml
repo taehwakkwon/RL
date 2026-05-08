@@ -1,5 +1,20 @@
 # GRPO recipe for google/gemma-4-31B-it on the Megatron backend.
 #
+# !!! KNOWN ISSUE — LOADING PATH DISPATCH !!!
+# The HF config for gemma-4-31B-it reports architectures=[Gemma4ForConditionalGeneration]
+# (multimodal wrapper) even though we want text-only training. NeMo-RL's
+# AutoBridge.from_hf_pretrained() uses that architecture name to dispatch the
+# bridge — and the registered Gemma4VLBridge raises ValueError for dense
+# (enable_moe_block=False) models. Two viable workarounds, neither yet in tree:
+#   (a) Pre-download and re-save the model with architectures=[Gemma4ForCausalLM]
+#       (or use AutoModelForCausalLM.save_pretrained on the unwrapped text submodule)
+#       and point policy.model_name at the local path, OR
+#   (b) Patch Megatron-Bridge's Gemma4VLBridge to delegate to Gemma4DenseBridge
+#       when text_config.enable_moe_block=False (mirrors what Gemma4Bridge already
+#       does for the Gemma4ForCausalLM source). This needs the dense bridge to
+#       also accept the VL state-dict prefix `language_model.layers.*`.
+# Verify path-of-least-resistance on first GRPO smoke run.
+#
 # Architecture (from text_config of the live HF config):
 #   60 dense layers, hidden=5376, intermediate=21504, vocab=262144,
 #   num_attention_heads=32, num_key_value_heads=16 (sliding) / 4 (global),
@@ -12,9 +27,8 @@
 #   TP=4 divides both num_query_groups=16 (sliding) and num_global_key_value_heads=4
 #   (global) — TP=8 would not divide 4 KV heads. PP=4 gives 15 layers per stage
 #   over 60. CP=1 keeps the recipe simple for the first green run; bump to CP=2
-#   once stable to amortize 16k seqlen.
-#
-# vLLM rollout TP=8 keeps the entire 31B model on a single inference replica.
+#   once stable to amortize 16k seqlen. vLLM rollout TP=4 to also satisfy
+#   num_global_key_value_heads=4 divisibility.
 
 defaults: ../../grpo_math_70B_megatron.yaml
 
