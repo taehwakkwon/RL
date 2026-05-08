@@ -1,19 +1,12 @@
 # GRPO recipe for google/gemma-4-31B-it on the Megatron backend.
 #
-# !!! KNOWN ISSUE — LOADING PATH DISPATCH !!!
-# The HF config for gemma-4-31B-it reports architectures=[Gemma4ForConditionalGeneration]
-# (multimodal wrapper) even though we want text-only training. NeMo-RL's
-# AutoBridge.from_hf_pretrained() uses that architecture name to dispatch the
-# bridge — and the registered Gemma4VLBridge raises ValueError for dense
-# (enable_moe_block=False) models. Two viable workarounds, neither yet in tree:
-#   (a) Pre-download and re-save the model with architectures=[Gemma4ForCausalLM]
-#       (or use AutoModelForCausalLM.save_pretrained on the unwrapped text submodule)
-#       and point policy.model_name at the local path, OR
-#   (b) Patch Megatron-Bridge's Gemma4VLBridge to delegate to Gemma4DenseBridge
-#       when text_config.enable_moe_block=False (mirrors what Gemma4Bridge already
-#       does for the Gemma4ForCausalLM source). This needs the dense bridge to
-#       also accept the VL state-dict prefix `language_model.layers.*`.
-# Verify path-of-least-resistance on first GRPO smoke run.
+# AutoBridge dispatch:
+#   The 31B-IT HF config reports architectures=[Gemma4ForConditionalGeneration]
+#   (multimodal wrapper). NeMo-RL's AutoBridge.from_hf_pretrained() routes that
+#   to Gemma4VLBridge, which now delegates to Gemma4DenseBridge when
+#   text_config.enable_moe_block=False (see Megatron-Bridge feat/gemma4-31b-dense
+#   commit 1234731b). Vision/audio weights are intentionally unmapped on the
+#   dense delegated path — text-only training ignores them.
 #
 # Architecture (from text_config of the live HF config):
 #   60 dense layers, hidden=5376, intermediate=21504, vocab=262144,
