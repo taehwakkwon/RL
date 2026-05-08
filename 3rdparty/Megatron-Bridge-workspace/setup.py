@@ -25,9 +25,15 @@ final_package_dir = {}
 bridge_src_dir = "Megatron-Bridge/src/megatron/bridge"
 bridge_package_name = "megatron.bridge"
 
-# Default dependencies from pyproject.toml
+# Default dependencies from pyproject.toml.
+# MUST stay in sync with Megatron-Bridge/pyproject.toml [project.dependencies]
+# — the consistency check below sys.exit(1)'s on mismatch. transformer-engine,
+# mamba-ssm, and causal-conv1d moved to optional groups (te / ssm) in
+# Megatron-Bridge post-#3148 and are pulled in by the parent NeMo-RL
+# pyproject.toml's `mcore` extra instead.
 CACHED_DEPENDENCIES = [
-    "transformers>=5.0.0,<=5.3.0",
+    "transformers>=5.5.0,<=5.6.0",
+    "mistral-common>=1.10.0",
     "peft>=0.18.1",
     "datasets>=2.20.0",
     "accelerate",
@@ -48,11 +54,7 @@ CACHED_DEPENDENCIES = [
     "hydra-core>1.3,<=1.3.2",
     "megatron-core[dev,mlm]",
     "qwen-vl-utils",
-    # TODO(https://github.com/NVIDIA-NeMo/RL/issues/2111): upgrade to core_cu13 when we move to CUDA 13 base container
-    "transformer-engine[pytorch,core_cu12]",
-    "mamba-ssm",
     "nvidia-resiliency-ext",
-    "causal-conv1d",
     "flash-linear-attention",
     "timm",
     "open-clip-torch>=3.2.0",
