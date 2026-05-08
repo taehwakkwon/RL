@@ -544,6 +544,18 @@ class BaseVllmGenerationWorker:
                 )
             self.cfg["vllm_cfg"]["skip_tokenizer_init"] = False
 
+            # For Gemma-4 dense (e.g. 31B-IT), the HF config's architectures field is
+            # Gemma4ForConditionalGeneration (multimodal wrapper), so vLLM dispatches to
+            # gemma4_mm.py and tries to load a multimodal processor during profile-run.
+            # NeMo-RL trains text-only here; force vLLM to the text path via hf_overrides.
+            if "Gemma4ForConditionalGeneration" in detected_arch:
+                vllm_kwargs.setdefault("hf_overrides", {})
+                vllm_kwargs["hf_overrides"]["architectures"] = ["Gemma4ForCausalLM"]
+                print(
+                    "Forcing vLLM to text-only Gemma4ForCausalLM via hf_overrides "
+                    "(avoids multimodal profile-run on text-only training)."
+                )
+
         llm_kwargs = dict(
             model=self.model_name,
             served_model_name=self.model_name,
