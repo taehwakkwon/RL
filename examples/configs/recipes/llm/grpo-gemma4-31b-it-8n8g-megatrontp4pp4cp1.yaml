@@ -89,7 +89,12 @@ policy:
     stop_token_ids: null
     stop_strings: null
     vllm_cfg:
-      tensor_parallel_size: 8
+      # TP=8 is INVALID: num_global_key_value_heads=4 on Gemma-4 31B-IT cannot
+      # be sharded across 8 TP ranks (4 / 8 = 0.5). TP=4 matches the megatron
+      # training TP and divides all attention dims (q=32, sliding_kv=16,
+      # global_kv=4). Increase TP only after confirming vLLM's GQA-replication
+      # path supports Gemma-4's mixed-head case at higher TP.
+      tensor_parallel_size: 4
       gpu_memory_utilization: 0.6
       max_model_len: ${policy.max_total_sequence_length}
 
